@@ -1,4 +1,5 @@
 const pool = require("../config/db");
+const { likeClause, likeContains, normalizeSearch } = require("../utils/sqlFilters");
 
 const PUBLIC_FIELDS =
   "id, full_name, username, email, role, created_by, is_active, avatar_url, created_at, updated_at";
@@ -65,9 +66,10 @@ function buildFilters(query) {
   const clauses = [];
   const params = [];
 
-  if (query.search) {
-    clauses.push("(full_name LIKE ? OR username LIKE ? OR email LIKE ?)");
-    const term = `%${query.search}%`;
+  const search = normalizeSearch(query.search);
+  if (search) {
+    clauses.push(`(${likeClause("full_name")} OR ${likeClause("username")} OR ${likeClause("email")})`);
+    const term = likeContains(search);
     params.push(term, term, term);
   }
   if (query.role) {

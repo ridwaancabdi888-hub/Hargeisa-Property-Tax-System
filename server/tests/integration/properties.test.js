@@ -67,6 +67,13 @@ describe("Properties (CRUD, search/filter/pagination, RBAC)", () => {
     const searchRes = await adminAgent.get("/api/property-listings?search=sunset");
     expect(searchRes.body.data.filter((p) => p.title.includes("Sunset")).length).toBeGreaterThanOrEqual(2);
 
+    const percentRes = await adminAgent.get("/api/property-listings?search=%25");
+    expect(percentRes.status).toBe(200);
+    expect(percentRes.body.data.some((p) => p.title.startsWith("Search "))).toBe(false);
+
+    const underscoreRes = await adminAgent.get("/api/property-listings?search=Search_Sunset");
+    expect(underscoreRes.body.data.some((p) => p.title.startsWith("Search "))).toBe(false);
+
     const typeRes = await adminAgent.get("/api/property-listings?type=rent");
     expect(typeRes.body.data.every((p) => p.type === "rent")).toBe(true);
 

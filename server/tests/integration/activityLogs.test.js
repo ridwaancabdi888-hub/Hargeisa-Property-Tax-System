@@ -49,4 +49,22 @@ describe("Activity Logs", () => {
     expect(pageRes.body.data.length).toBeLessThanOrEqual(2);
     expect(typeof pageRes.body.meta.totalPages).toBe("number");
   });
+
+  test("date_to given as a bare date includes entries from that whole day", async () => {
+    const latestRes = await adminAgent.get("/api/activity-logs?limit=1");
+    const latest = latestRes.body.data[0];
+    const day = String(latest.createdAt).slice(0, 10);
+
+    const res = await adminAgent.get(`/api/activity-logs?date_from=${day}&date_to=${day}&limit=100`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((l) => l.id)).toContain(latest.id);
+  });
+
+  test("search treats % and _ literally instead of as wildcards", async () => {
+    const allRes = await adminAgent.get("/api/activity-logs?limit=1");
+    const wildcardRes = await adminAgent.get("/api/activity-logs?search=%25&limit=1");
+    expect(wildcardRes.status).toBe(200);
+    expect(allRes.body.meta.total).toBeGreaterThan(0);
+    expect(wildcardRes.body.meta.total).toBeLessThan(allRes.body.meta.total);
+  });
 });

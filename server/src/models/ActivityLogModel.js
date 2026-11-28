@@ -1,4 +1,5 @@
 const pool = require("../config/db");
+const { likeClause, likeContains, normalizeSearch, dateToUpperBound } = require("../utils/sqlFilters");
 
 async function create({ userId, action, entityType = null, entityId = null, description, oldValues = null, newValues = null, ipAddress = null }) {
   const [result] = await pool.query(
@@ -22,9 +23,10 @@ function buildFilters(query) {
   const clauses = [];
   const params = [];
 
-  if (query.search) {
-    clauses.push("(al.description LIKE ? OR u.full_name LIKE ? OR u.username LIKE ?)");
-    const term = `%${query.search}%`;
+  const search = normalizeSearch(query.search);
+  if (search) {
+    clauses.push(`(${likeClause("al.description")} OR ${likeClause("u.full_name")} OR ${likeClause("u.username")})`);
+    const term = likeContains(search);
     params.push(term, term, term);
   }
   if (query.action) {
@@ -40,8 +42,9 @@ function buildFilters(query) {
     params.push(query.date_from);
   }
   if (query.date_to) {
-    clauses.push("al.created_at <= ?");
-    params.push(query.date_to);
+    const upper = dateToUpperBound("al.created_at", query.date_to);
+    clauses.push(upper.sql);
+    params.push(upper.value);
   }
 
   const whereSql = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";

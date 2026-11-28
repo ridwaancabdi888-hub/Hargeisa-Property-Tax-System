@@ -1,4 +1,5 @@
 const PropertyModel = require("../models/PropertyModel");
+const { likeClause, likeContains, normalizeSearch } = require("../utils/sqlFilters");
 
 // Maps request body fields to their DB column names — PropertyModel.update()
 // uses object keys directly as SQL column names. Most are identical; clientId
@@ -19,9 +20,10 @@ function buildFilters(query) {
   const clauses = [];
   const params = [];
 
-  if (query.search) {
-    clauses.push("(title LIKE ? OR location LIKE ?)");
-    const term = `%${query.search}%`;
+  const search = normalizeSearch(query.search);
+  if (search) {
+    clauses.push(`(${likeClause("title")} OR ${likeClause("location")})`);
+    const term = likeContains(search);
     params.push(term, term);
   }
   if (query.type) {

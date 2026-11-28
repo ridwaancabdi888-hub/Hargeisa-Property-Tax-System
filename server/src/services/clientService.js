@@ -1,4 +1,5 @@
 const ClientModel = require("../models/ClientModel");
+const { likeClause, likeContains, normalizeSearch } = require("../utils/sqlFilters");
 
 // Maps camelCase request body fields to their snake_case DB column names —
 // ClientModel.update() uses object keys directly as SQL column names.
@@ -14,9 +15,10 @@ function buildFilters(query) {
   const clauses = [];
   const params = [];
 
-  if (query.search) {
-    clauses.push("(full_name LIKE ? OR phone LIKE ? OR email LIKE ?)");
-    const term = `%${query.search}%`;
+  const search = normalizeSearch(query.search);
+  if (search) {
+    clauses.push(`(${likeClause("full_name")} OR ${likeClause("phone")} OR ${likeClause("email")})`);
+    const term = likeContains(search);
     params.push(term, term, term);
   }
 
