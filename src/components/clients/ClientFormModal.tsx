@@ -28,8 +28,15 @@ function initialValues(client?: Client): ClientFormValues {
 
 function validate(values: ClientFormValues): FormErrors {
   const errors: FormErrors = {};
-  if (values.fullName.trim().length < 2) errors.fullName = "Full name must be at least 2 characters";
-  if (values.email.trim() !== "" && !/^\S+@\S+\.\S+$/.test(values.email)) errors.email = "Enter a valid email address";
+  // Upper limits match the API and the clients table columns.
+  const fullName = values.fullName.trim();
+  if (fullName.length < 2) errors.fullName = "Full name must be at least 2 characters";
+  else if (fullName.length > 150) errors.fullName = "Full name must be at most 150 characters";
+  if (values.phone.trim().length > 30) errors.phone = "Phone must be at most 30 characters";
+  const email = values.email.trim();
+  if (email !== "" && !/^\S+@\S+\.\S+$/.test(email)) errors.email = "Enter a valid email address";
+  else if (email.length > 150) errors.email = "Email must be at most 150 characters";
+  if (values.address.trim().length > 255) errors.address = "Address must be at most 255 characters";
   return errors;
 }
 

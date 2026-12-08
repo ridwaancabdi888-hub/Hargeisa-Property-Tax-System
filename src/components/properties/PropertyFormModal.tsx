@@ -41,13 +41,22 @@ function initialValues(property?: PropertyDetail): PropertyFormValues {
   };
 }
 
+// Same limits as the API (title/location VARCHAR(150), price DECIMAL(12, 2)).
+const MAX_TEXT_LENGTH = 150;
+const MAX_PRICE = 9999999999.99;
+
 function validate(values: PropertyFormValues): FormErrors {
   const errors: FormErrors = {};
-  if (values.title.trim().length < 3) errors.title = "Title must be at least 3 characters";
+  const title = values.title.trim();
+  if (title.length < 3) errors.title = "Title must be at least 3 characters";
+  else if (title.length > MAX_TEXT_LENGTH) errors.title = `Title must be at most ${MAX_TEXT_LENGTH} characters`;
   if (!values.description.trim()) errors.description = "Description is required";
   const price = Number(values.price);
   if (!values.price || Number.isNaN(price) || price <= 0) errors.price = "Price must be a number greater than 0";
-  if (!values.location.trim()) errors.location = "Location is required";
+  else if (price > MAX_PRICE) errors.price = "Price must be at most 9,999,999,999.99";
+  const location = values.location.trim();
+  if (!location) errors.location = "Location is required";
+  else if (location.length > MAX_TEXT_LENGTH) errors.location = `Location must be at most ${MAX_TEXT_LENGTH} characters`;
   if (values.latitude.trim() !== "") {
     const lat = Number(values.latitude);
     if (Number.isNaN(lat) || lat < -90 || lat > 90) errors.latitude = "Latitude must be between -90 and 90";

@@ -18,6 +18,64 @@ describe("Properties (CRUD, search/filter/pagination, RBAC)", () => {
     expect(res.status).toBe(400);
   });
 
+  test("values the database cannot store are rejected with 400, not 500", async () => {
+    const base = { title: "Limits Villa", description: "x", price: 100, location: "Hargeisa", type: "sale" };
+    const cases = [
+      [{ ...base, title: "T".repeat(151) }, /Title must be at most 150/],
+      [{ ...base, location: "L".repeat(151) }, /Location must be at most 150/],
+      [{ ...base, price: 10000000000 }, /Price must be at most/],
+      [{ ...base, clientId: 9999999 }, /client no longer exists/],
+    ];
+    for (const [payload, message] of cases) {
+      const res = await adminAgent.post("/api/property-listings").set("X-CSRF-Token", adminCsrf).send(payload);
+      expect(res.status).toBe(400);
+      expect(res.body.message).toMatch(message);
+    }
+
+    const okRes = await adminAgent
+      .post("/api/property-listings")
+      .set("X-CSRF-Token", adminCsrf)
+      .send({ ...base, title: "T".repeat(150), location: "L".repeat(150), price: 9999999999.99 });
+    expect(okRes.status).toBe(201);
+    expect(okRes.body.data.price).toBe(9999999999.99);
+
+    const updateRes = await adminAgent
+      .put(`/api/property-listings/${okRes.body.data.id}`)
+      .set("X-CSRF-Token", adminCsrf)
+      .send({ ...base, clientId: 9999999 });
+    expect(updateRes.status).toBe(400);
+    const unchanged = await adminAgent.get(`/api/property-listings/${okRes.body.data.id}`);
+    expect(unchanged.body.data.title).toBe("T".repeat(150));
+
+    await adminAgent.delete(`/api/property-listings/${okRes.body.data.id}`).set("X-CSRF-Token", adminCsrf);
+  });
+
+  test("blank optional fields are saved as empty, and a client can be unlinked", async () => {
+    const clientRes = await adminAgent
+      .post("/api/clients")
+      .set("X-CSRF-Token", adminCsrf)
+      .send({ fullName: "Unlink Owner" });
+    const clientId = clientRes.body.data.id;
+
+    const createRes = await adminAgent
+      .post("/api/property-listings")
+      .set("X-CSRF-Token", adminCsrf)
+      .send({ title: "Blank Fields Villa", description: "x", price: 100, location: "Hargeisa", type: "sale", latitude: "", longitude: "", clientId });
+    expect(createRes.status).toBe(201);
+    expect(createRes.body.data.latitude).toBeNull();
+    expect(createRes.body.data.clientId).toBe(clientId);
+
+    const updateRes = await adminAgent
+      .put(`/api/property-listings/${createRes.body.data.id}`)
+      .set("X-CSRF-Token", adminCsrf)
+      .send({ title: "Blank Fields Villa", description: "x", price: 100, location: "Hargeisa", type: "sale", clientId: "" });
+    expect(updateRes.status).toBe(200);
+    expect(updateRes.body.data.clientId).toBeNull();
+
+    await adminAgent.delete(`/api/property-listings/${createRes.body.data.id}`).set("X-CSRF-Token", adminCsrf);
+    await adminAgent.delete(`/api/clients/${clientId}`).set("X-CSRF-Token", adminCsrf);
+  });
+
   test("viewer can list properties but cannot create (403)", async () => {
     const listRes = await viewerUser.agent.get("/api/property-listings");
     expect(listRes.status).toBe(200);

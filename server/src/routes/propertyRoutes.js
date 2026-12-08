@@ -25,11 +25,24 @@ const listQueryValidators = [
   query("client_id").optional().isInt({ min: 1 }).withMessage("client_id must be a positive integer"),
 ];
 
+// Upper limits mirror the properties table (title/location VARCHAR(150),
+// price DECIMAL(12, 2)). Without them MySQL rejects the row and the request
+// fails with a 500 instead of a clear 400.
+const MAX_TEXT_LENGTH = 150;
+const MAX_PRICE = 9999999999.99;
+
 const propertyBodyValidators = [
   body("title").trim().isLength({ min: 3 }).withMessage("Title is required and must be at least 3 characters"),
+  body("title").isLength({ max: MAX_TEXT_LENGTH }).withMessage(`Title must be at most ${MAX_TEXT_LENGTH} characters`),
   body("description").trim().notEmpty().withMessage("Description is required"),
   body("price").isFloat({ gt: 0 }).withMessage("Price is required and must be a number greater than 0"),
+  body("price")
+    .isFloat({ max: MAX_PRICE })
+    .withMessage("Price must be at most 9,999,999,999.99"),
   body("location").trim().notEmpty().withMessage("Location is required"),
+  body("location")
+    .isLength({ max: MAX_TEXT_LENGTH })
+    .withMessage(`Location must be at most ${MAX_TEXT_LENGTH} characters`),
   body("latitude")
     .optional({ nullable: true, checkFalsy: true })
     .isFloat({ min: -90, max: 90 })

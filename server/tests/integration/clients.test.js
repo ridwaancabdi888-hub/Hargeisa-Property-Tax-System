@@ -74,6 +74,21 @@ describe("Clients (CRUD, search/pagination, RBAC, property linkage)", () => {
     }
   });
 
+  test("over-long name or email is rejected with 400, not 500", async () => {
+    const longName = await adminAgent.post("/api/clients").set("X-CSRF-Token", adminCsrf).send({ fullName: "N".repeat(151) });
+    expect(longName.status).toBe(400);
+    expect(longName.body.message).toMatch(/at most 150/);
+
+    const longEmail = `${"a".repeat(60)}@${"b".repeat(60)}.${"c".repeat(40)}.com`;
+    const emailRes = await adminAgent.post("/api/clients").set("X-CSRF-Token", adminCsrf).send({ fullName: "Long Email", email: longEmail });
+    expect(emailRes.status).toBe(400);
+    expect(emailRes.body.message).toBe("Email is too long");
+
+    const okRes = await adminAgent.post("/api/clients").set("X-CSRF-Token", adminCsrf).send({ fullName: "N".repeat(150) });
+    expect(okRes.status).toBe(201);
+    await adminAgent.delete(`/api/clients/${okRes.body.data.id}`).set("X-CSRF-Token", adminCsrf);
+  });
+
   test("get/update/delete on a missing id returns 404", async () => {
     const getRes = await adminAgent.get("/api/clients/9999999");
     expect(getRes.status).toBe(404);

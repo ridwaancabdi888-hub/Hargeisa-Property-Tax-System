@@ -1,4 +1,5 @@
 const PropertyModel = require("../models/PropertyModel");
+const ClientModel = require("../models/ClientModel");
 const { likeClause, likeContains, normalizeSearch } = require("../utils/sqlFilters");
 
 // Maps request body fields to their DB column names — PropertyModel.update()
@@ -89,14 +90,46 @@ async function getCounts() {
   return PropertyModel.getCounts();
 }
 
-function createProperty(payload, createdBy) {
-  return PropertyModel.create({ ...payload, createdBy });
+// Optional fields the route validators let through as "" (they use
+// checkFalsy). MySQL's strict mode rejects "" for INT/DECIMAL columns, so a
+// blank value means "not set" and is stored as NULL.
+const NULLABLE_FIELDS = ["latitude", "longitude", "clientId"];
+
+function normalizeOptionalFields(payload) {
+  const normalized = { ...payload };
+  for (const key of NULLABLE_FIELDS) {
+    if (normalized[key] === "") normalized[key] = null;
+  }
+  return normalized;
 }
 
-function updateProperty(id, payload) {
+function badRequest(message) {
+  const error = new Error(message);
+  error.status = 400;
+  return error;
+}
+
+// The client picked in the form may have been deleted in the meantime (or the
+// id is simply wrong). Without this check the foreign key rejects the row and
+// the user sees a 500 with a raw constraint message.
+async function assertClientExists(clientId) {
+  if (clientId === undefined || clientId === null) return;
+  const client = await ClientModel.findById(clientId);
+  if (!client) throw badRequest("The selected client no longer exists. Choose another client or leave it empty.");
+}
+
+async function createProperty(payload, createdBy) {
+  const normalized = normalizeOptionalFields(payload);
+  await assertClientExists(normalized.clientId);
+  return PropertyModel.create({ ...normalized, createdBy });
+}
+
+async function updateProperty(id, payload) {
+  const normalized = normalizeOptionalFields(payload);
+  await assertClientExists(normalized.clientId);
   const fields = {};
   for (const [key, column] of Object.entries(ALLOWED_UPDATE_FIELDS)) {
-    if (payload[key] !== undefined) fields[column] = payload[key];
+    if (normalized[key] !== undefined) fields[column] = normalized[key];
   }
   return PropertyModel.update(id, fields);
 }

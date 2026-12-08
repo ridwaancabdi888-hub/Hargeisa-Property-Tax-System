@@ -84,6 +84,25 @@ describe("PropertyFormModal", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  test("blocks values longer or larger than the database can store", async () => {
+    const onSubmit = vi.fn();
+    render(<PropertyFormModal onSubmit={onSubmit} onClose={vi.fn()} />);
+
+    // userEvent.paste inserts the whole string at once (typing 151 keys is slow).
+    await userEvent.click(screen.getByLabelText("Title"));
+    await userEvent.paste("T".repeat(151));
+    await userEvent.type(screen.getByLabelText("Description"), "Nice place");
+    await userEvent.type(screen.getByLabelText("Price ($)"), "10000000000");
+    await userEvent.click(screen.getByLabelText("Location"));
+    await userEvent.paste("L".repeat(151));
+    await userEvent.click(screen.getByRole("button", { name: "Create Property" }));
+
+    expect(screen.getByText("Title must be at most 150 characters")).toBeInTheDocument();
+    expect(screen.getByText("Location must be at most 150 characters")).toBeInTheDocument();
+    expect(screen.getByText("Price must be at most 9,999,999,999.99")).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   test("submits valid values and closes the modal", async () => {
     const onSubmit = vi.fn().mockResolvedValue(sampleProperty);
     const onClose = vi.fn();
