@@ -1,4 +1,5 @@
 const ExcelJS = require("exceljs");
+const { taxBillFigures } = require("../utils/taxBill");
 const PDFDocument = require("pdfkit");
 
 const PROPERTY_COLUMNS = [
@@ -83,7 +84,7 @@ function toAnalyticsPdfBuffer(overview) {
   });
 }
 
-function toTaxBillPdfBuffer(property, taxRate) {
+function toTaxBillPdfBuffer(property, taxRate, { timeZone, now = new Date() } = {}) {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ margin: 50 });
     const chunks = [];
@@ -91,13 +92,13 @@ function toTaxBillPdfBuffer(property, taxRate) {
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
 
-    const taxAmount = property.price * taxRate;
-    const billNumber = `HMS-${property.id}-${new Date().getFullYear()}`;
+    const figures = taxBillFigures(property, taxRate, { timeZone, now });
+    const billNumber = `HMS-${property.id}-${now.getFullYear()}`;
 
     doc.fontSize(18).text("Hargeisa Municipal Property Tax Bill", { align: "center" });
     doc.moveDown(0.5);
     doc.fontSize(10).fillColor("#666666").text(`Bill No. ${billNumber}`, { align: "center" });
-    doc.text(`Issued ${new Date().toLocaleString()}`, { align: "center" });
+    doc.text(`Issued ${figures.issued}`, { align: "center" });
     doc.moveDown(1.5);
     doc.fillColor("#000000");
 
@@ -109,7 +110,7 @@ function toTaxBillPdfBuffer(property, taxRate) {
     doc.text(`Location: ${property.location}`);
     doc.text(`Listing Type: ${property.type === "sale" ? "Sale" : "Rent"}`);
     doc.text(`Status: ${property.status}`);
-    doc.text(`Listing Price: $${Number(property.price).toLocaleString()}`);
+    doc.text(`Listing Price: ${figures.listingPrice}`);
     doc.moveDown(1.5);
 
     doc.fontSize(14).text("Billed To (Owner)");
@@ -128,8 +129,8 @@ function toTaxBillPdfBuffer(property, taxRate) {
     doc.fontSize(14).text("Tax Assessment");
     doc.moveDown(0.5);
     doc.fontSize(11);
-    doc.text(`Tax Rate: ${(taxRate * 100).toFixed(1)}% of listing price`);
-    doc.text(`Tax Amount Due: $${taxAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })}`);
+    doc.text(`Tax Rate: ${figures.taxRate} of listing price`);
+    doc.text(`Tax Amount Due: ${figures.taxAmountDue}`);
     doc.moveDown(1.5);
 
     doc.fontSize(9).fillColor("#666666").text(

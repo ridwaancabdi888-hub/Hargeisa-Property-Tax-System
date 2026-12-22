@@ -1,6 +1,7 @@
 const propertyService = require("../services/propertyService");
 const PropertyImageModel = require("../models/PropertyImageModel");
 const NotificationModel = require("../models/NotificationModel");
+const UserSettingsModel = require("../models/UserSettingsModel");
 const { logActivity } = require("../services/activityLogService");
 const { toCsv, toExcelBuffer, toTaxBillPdfBuffer } = require("../services/exportService");
 const asyncHandler = require("../utils/asyncHandler");
@@ -157,7 +158,10 @@ const generateTaxBill = asyncHandler(async (req, res) => {
     return res.status(404).json({ success: false, message: "Property not found" });
   }
   const publicProperty = toPublicProperty(property);
-  const buffer = await toTaxBillPdfBuffer(publicProperty, TAX_RATE);
+  // Print the issue time in the user's own time zone; a missing settings row
+  // or a failed lookup falls back to the default inside the bill helper.
+  const settings = await UserSettingsModel.findByUserId(req.user.id).catch(() => null);
+  const buffer = await toTaxBillPdfBuffer(publicProperty, TAX_RATE, { timeZone: settings?.timezone });
 
   await logActivity(req, {
     action: "tax_bill_generated",
