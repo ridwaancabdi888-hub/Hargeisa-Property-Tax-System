@@ -1,5 +1,6 @@
 const ExcelJS = require("exceljs");
 const { taxBillFigures } = require("../utils/taxBill");
+const { hasListings } = require("../utils/monthlyTrend");
 const PDFDocument = require("pdfkit");
 
 const PROPERTY_COLUMNS = [
@@ -74,7 +75,7 @@ function toAnalyticsPdfBuffer(overview) {
     doc.fontSize(14).text("Monthly Creation Trend");
     doc.moveDown(0.5);
     doc.fontSize(11);
-    if (overview.monthlyTrend.length === 0) {
+    if (!hasListings(overview.monthlyTrend)) {
       doc.text("No properties created in the last 12 months.");
     } else {
       overview.monthlyTrend.forEach((m) => doc.text(`${m.month}: ${m.count} new listing(s)`));

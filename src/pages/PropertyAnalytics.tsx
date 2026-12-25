@@ -158,7 +158,7 @@ export default function PropertyAnalytics() {
             </LineChart>
           </ResponsiveContainer>
         </div>
-        {overview.monthlyTrend.length === 0 && (
+        {overview.monthlyTrend.every((point) => point.count === 0) && (
           <p className="py-4 text-center text-sm text-slate-500">No properties created in the last 12 months yet.</p>
         )}
       </Card>
